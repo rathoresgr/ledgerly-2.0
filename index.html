@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Ledgerly – Private Expense Analyser</title>
 <meta name="claude:search" content="A private expense analyser that runs entirely in the browser. Drop in a bank statement CSV, run built-in security checks, see spending by category, monthly trends and recurring payments, and ask questions to an on-device assistant. Similar to Mint or a personal finance dashboard, with no uploads to any server.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; worker-src blob: https://cdnjs.cloudflare.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b0a14">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E💸%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -92,8 +92,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 4px;bord
 }
 @media(max-height:560px){html,body{overflow:auto}#app{height:auto;min-height:100%}}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
 </head>
 <body>
 <section id="intro"><div class="wl">
@@ -238,8 +238,8 @@ function sample(){const rows=['Date,Narration,Debit,Credit'];let s=7;const rnd=(
 let COLS='',KEY=null,SALT=null;const VK='ledgerly_vault_v1';
 const ICON={'Food & Dining':'🍽️','Groceries':'🛒','Transport':'🚗','Travel':'✈️','Shopping':'🛍️','Rent & Bills':'🏠','EMI & Loans':'🏦','Subscriptions':'📺','Health':'💊','Entertainment':'🎬','Cash':'💵','Transfers':'🔁','Credit Card Bill':'💳','Self transfer':'🔄','Bank Charges':'🧾','Other':'📦'};
 function merge(a,b){const K=t=>t.d.getTime()+'|'+t.desc+'|'+t.amt,ca={},used={},out=[...a];a.forEach(t=>ca[K(t)]=(ca[K(t)]||0)+1);b.forEach(t=>{const k=K(t);used[k]=(used[k]||0)+1;if(used[k]>(ca[k]||0))out.push(t)});return out.sort((x,y)=>x.d-y.d)}
-function xlsText(buf){if(typeof XLSX=='undefined')throw new Error('Excel reader failed to load. Check your connection.');const wb=XLSX.read(buf,{type:'array',cellDates:true});for(const n of wb.SheetNames){const t=XLSX.utils.sheet_to_csv(wb.Sheets[n],{dateNF:'yyyy-mm-dd'});try{parse(t);return t}catch(e){}}throw new Error('No sheet with a recognisable transaction table was found.')}
-async function pdfLines(buf){if(typeof pdfjsLib=='undefined')throw new Error('PDF reader failed to load. Check your connection.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function xlsText(buf){if(typeof XLSX=='undefined')throw new Error('The Excel reader file is missing from this site (vendor/xlsx.full.min.js). Run the Vendor libraries workflow.');const wb=XLSX.read(buf,{type:'array',cellDates:true});for(const n of wb.SheetNames){const t=XLSX.utils.sheet_to_csv(wb.Sheets[n],{dateNF:'yyyy-mm-dd'});try{parse(t);return t}catch(e){}}throw new Error('No sheet with a recognisable transaction table was found.')}
+async function pdfLines(buf){if(typeof pdfjsLib=='undefined')throw new Error('The PDF reader file is missing from this site (vendor/pdf.min.js). Run the Vendor libraries workflow.');pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
  let pdf;try{pdf=await pdfjsLib.getDocument({data:buf}).promise}catch(e){throw new Error(/password/i.test(e.name+e.message)?'This PDF is password-protected. Remove the password and try again.':'Could not open this PDF.')}
  const L=[];for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent(),g={};c.items.forEach(i=>{const y=Math.round(i.transform[5]/3);(g[y]=g[y]||[]).push(i)});Object.keys(g).map(Number).sort((a,b)=>b-a).forEach(y=>L.push(g[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim()))}
  if(!L.join('').trim())throw new Error('No text found in this PDF. Scanned images are not supported yet.');return L}
@@ -299,8 +299,8 @@ function parse(text){const rows=csv(text);let h=-1;
  out.skipped=skip;out.recon=recon;out.cols=[iD,iT,iDr,iCr,iA,iTy,iB].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=>H[i]).join(' / ');return out}
 /* ---------- v4: column-aware PDF table reader (uses the header's x-positions, not number formats) ---------- */
 async function pdfToCsv(buf){
- if(typeof pdfjsLib=='undefined')throw new Error('PDF reader failed to load. Check your connection.');
- pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ if(typeof pdfjsLib=='undefined')throw new Error('The PDF reader file is missing from this site (vendor/pdf.min.js). Run the Vendor libraries workflow.');
+ pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
  let pdf;try{pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise}catch(e){throw new Error(/password/i.test(e.name+e.message)?'This PDF is password-protected. Remove the password and try again.':'Could not open this PDF.')}
  const pages=[];
  for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent(),its=c.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5],w:i.width}));
@@ -424,7 +424,7 @@ function ask(t){t=(t||'').trim();if(!t||!T.length)return;openSheet(`<div class="
 function openTxn(i){const t=T[i];SHEETM=t.m;openSheet(`<h3>${esc(t.m)}</h3><div class="stat"><b class="${t.amt<0?'bad':'ok'}">${fmt(Math.abs(t.amt))}</b> <span class="mu">· ${t.d.toISOString().slice(0,10)} · now in ${esc(t.cat)}</span></div><code class="full">${esc(t.desc)}</code><p class="mu sm">Pick a category. It applies to every payment to this payee.</p>${chooser()}`)}
 async function pick(c){if(SHEETM){const m=SHEETM;closeSheet();await setCat(m,c);toast('Saved: '+c);return go(V)}const x=RV[RI];if(!x)return;await setCat(x.m,c);RI++;document.querySelector('#nav [data-v=review]').classList.toggle('dot',RV.length>RI);drawReview()}
 const hosts=()=>{try{return[...new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name).host))]}catch(e){return[]}};
-function openProof(){const h=hosts();openSheet(`<h3>Don’t trust us. Test it.</h3><ol class="steps"><li>Let this page finish loading.</li><li>Turn on airplane mode, or switch off Wi-Fi.</li><li>Drop a statement (or try the sample data). It still works, because nothing needs the internet.</li></ol><div class="proofs"><div><small>Sites this page contacted</small><b>${h.length?esc(h.join(', ')):'none'}</b><small>Only the PDF and Excel reader libraries load from a code host. Your files never go there.</small></div></div><button id="nettest" class="p">Run a live network test</button><div id="netres" class="mu sm"></div><p class="mu sm">The page’s security policy tells your browser to refuse every outgoing data request, so even a bug could not send your statement out. The whole app is one readable file: press Ctrl or Cmd + U to read it.</p>`)}
+function openProof(){const h=hosts().filter(x=>x!==location.host);openSheet(`<h3>Don’t trust us. Test it.</h3><ol class="steps"><li>Let this page finish loading.</li><li>Turn on airplane mode, or switch off Wi-Fi.</li><li>Drop a statement (or try the sample data). It still works, because nothing needs the internet.</li></ol><div class="proofs"><div><small>Sites this page contacted</small><b>${h.length?esc(h.join(', ')):'none besides this site'}</b><small>Everything, including the PDF and Excel readers, is served from this one site. Your files never leave your device.</small></div></div><button id="nettest" class="p">Run a live network test</button><div id="netres" class="mu sm"></div><p class="mu sm">The page’s security policy tells your browser to refuse every outgoing data request, so even a bug could not send your statement out. The whole app is one readable file: press Ctrl or Cmd + U to read it.</p>`)}
 async function netTest(){const r=$('#netres');r.textContent='Testing…';try{await fetch('https://example.com/',{mode:'no-cors',cache:'no-store'});r.textContent='Not blocked on this copy. It still contains no code that sends data.'}catch(e){r.textContent='✓ Blocked: your browser refused an outgoing request.'}}
 function netPill(){const o=typeof navigator=='undefined'||navigator.onLine!==false;$('#net').textContent=o?'● Online · nothing is sent':'○ Offline · fully private';$('#net').className='pill prove'+(o?'':' off')}
 /* ---- importing (several files at once) ---- */

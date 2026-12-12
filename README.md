@@ -13,6 +13,7 @@ Overview, Spending (category tiles), Trends, Name payees (one unknown payee at a
 
 ## Run / test / deploy
 - Open `index.html` in a browser, or `npm test` (Node 22+, no dependencies).
+- Libraries: `vendor/` holds the pinned PDF and Excel readers, so the page loads nothing from outside. Add or refresh them with GitHub, Actions, "Vendor libraries", Run workflow.
 - Vercel: `vercel.json` sets the same security policy as HTTP headers. Just push; no build step.
 - Push to `main`: the workflow runs the tests and publishes `index.html` with GitHub Pages (Settings, Pages, Source: GitHub Actions).
 - The bundled `<meta>` CSP sets `connect-src 'none'`, so the page cannot send data anywhere. Verify PDF/Excel import after any CSP change.
