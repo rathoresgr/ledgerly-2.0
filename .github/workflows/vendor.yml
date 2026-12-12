@@ -1,0 +1,26 @@
+name: Vendor libraries
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned PDF and Excel readers
+        run: |
+          set -e
+          mkdir -p vendor
+          B=https://cdnjs.cloudflare.com/ajax/libs
+          curl -fsSL $B/xlsx/0.18.5/xlsx.full.min.js -o vendor/xlsx.full.min.js
+          curl -fsSL $B/pdf.js/3.11.174/pdf.min.js -o vendor/pdf.min.js
+          curl -fsSL $B/pdf.js/3.11.174/pdf.worker.min.js -o vendor/pdf.worker.min.js
+          for f in vendor/*.js; do test "$(wc -c < "$f")" -gt 100000 || { echo "$f is too small"; exit 1; }; done
+          (cd vendor && sha384sum *.js > SHA384SUMS.txt)
+      - name: Commit the files
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add vendor
+          git diff --cached --quiet || git commit -m "Add pinned PDF and Excel readers"
+          git push
