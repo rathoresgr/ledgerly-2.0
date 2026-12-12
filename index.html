@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ledgerly – Private Expense Analyser</title>
+<meta name="claude:search" content="A private expense analyser that runs entirely in the browser. Drop in a bank statement CSV, run built-in security checks, see spending by category, monthly trends and recurring payments, and ask questions to an on-device assistant. Similar to Mint or a personal finance dashboard, with no uploads to any server.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; worker-src blob: https://cdnjs.cloudflare.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b0a14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E💸%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0b0a14;--bg2:#100e1b;--card:#171424;--card2:#201b33;--bd:#2b2646;--tx:#f4f2fc;--mu:#9d98b8;--ac:#8b5cf6;--ac2:#b69cff;--ok:#34d399;--bad:#fb7185;--wn:#fbbf24;--c1:#8b5cf6;--c2:#34d399;--c3:#fbbf24;--c4:#fb7185;--c5:#22d3ee;--c6:#f472b6;--c7:#a3e635;--c8:#94a3b8;--t1:#a5f3fc;--t2:#e9a8fb;--t3:#d9f99d;--t4:#fcd9a0;--t5:#c4b5fd;--t6:#fbcfe8;--t7:#bbf7d0;--t8:#cbd5e1;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+*,*:before,*:after{box-sizing:inherit;margin:0}
+html,body{height:100%;overflow:hidden;color:var(--tx);background:radial-gradient(1000px 520px at 88% -12%,#33206b 0,transparent 62%),radial-gradient(760px 520px at -8% 112%,#241852 0,transparent 58%),var(--bg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card2);border-radius:12px;padding:9px 14px;transition:.15s}
+button:hover{border-color:var(--ac)}button.p{background:linear-gradient(135deg,#9a6dff,#6d4ae0);border-color:transparent;color:#fff;box-shadow:0 8px 22px #7c4dff44}
+input,textarea{font:inherit;color:var(--tx);background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;outline:none;width:100%}
+input:focus,textarea:focus{border-color:var(--ac)}
+.hide{display:none!important}.mu{color:var(--mu)}.ok{color:var(--ok)}.bad{color:var(--bad)}.wn{color:var(--wn)}.sm{font-size:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.ask{display:flex;gap:8px}.err{color:var(--bad);font-size:13px;margin-top:8px}
+code{font:11.5px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:#cfc8ee}
+h3{font-size:20px;letter-spacing:-.01em}
+#app{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;height:100%;padding:14px}
+#nav{background:var(--card);border:1px solid var(--bd);border-radius:24px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px}
+#nav .lg2{font-weight:800;font-size:20px;color:var(--ac2);margin-bottom:12px}#nav .sp{flex:1}
+#nav button{width:52px;height:52px;border-radius:16px;padding:0;display:grid;place-items:center;background:none;border-color:transparent;color:var(--mu);position:relative}
+#nav button.on{background:var(--ac);color:#fff;box-shadow:0 8px 24px #8b5cf655}
+#nav button.dot:after{content:"";position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:9px;background:var(--bad);border:2px solid var(--card)}
+main{display:grid;grid-template-rows:auto minmax(0,1fr);gap:14px;min-width:0;min-height:0}
+#top{display:flex;gap:12px;align-items:center}#top h1{font-size:24px;letter-spacing:-.02em;white-space:nowrap}
+.pill{font-size:12px;color:var(--ok);border:1px solid var(--bd);background:var(--card);padding:5px 11px;border-radius:99px;cursor:pointer;white-space:nowrap}.pill.off{color:var(--ac2)}
+.askbar{flex:1;display:flex;gap:8px;max-width:520px;margin-left:auto}
+#stage{min-height:0;position:relative}
+.view{display:none;min-height:0;height:100%}.view.on{display:grid;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.card,.kpi{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--bd);border-radius:24px;padding:18px;min-height:0;min-width:0;display:flex;flex-direction:column}
+.card h2{font-size:14px;color:var(--mu);font-weight:600;margin-bottom:12px}
+.fill{flex:1;min-height:0;display:flex;flex-direction:column}.fill>svg{flex:1;min-height:0;width:100%}
+.pg{display:grid;gap:14px;height:100%;min-height:0}.seg{display:none}
+.g-home{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr)}
+.g-home .kp{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.g-home .b{grid-column:span 4}.g-home .c{grid-column:span 5}.g-home .ai{grid-column:span 3}
+.kpi small{color:var(--mu);display:flex;align-items:center;gap:8px}.kpi small i{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-style:normal;background:#ffffff12}.kpi b{font-size:clamp(20px,2.4vw,30px);letter-spacing:-.02em;margin-top:6px}
+.ai{background:linear-gradient(160deg,#7448f0,#3b2490 70%,#241659);border:0}.ai h2{color:#e4dcff}.ai ul{padding-left:18px;display:grid;gap:10px;flex:1;font-size:14px}.ai button{margin-top:12px}
+.dn{display:flex;align-items:center;gap:18px}.dn svg{height:100%;max-height:250px;width:auto;flex:none;aspect-ratio:1}.lgd{list-style:none;padding:0;display:grid;gap:8px;font-size:13px;flex:1;min-width:0}.lgd li{display:flex;align-items:center;gap:8px}.lgd b{margin-left:auto}.lgd i{width:10px;height:10px;border-radius:4px;flex:none}
+.lg{display:flex;gap:12px;font-size:12px;color:var(--mu);margin-top:6px}.lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.g-spend{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(110px,190px);align-content:start;gap:14px}
+.tile{border:0;border-radius:24px;padding:16px;color:#17122b;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
+.tile:hover{filter:brightness(1.05)}.tile.sel{outline:3px solid #fff;outline-offset:-3px}.tile .ic{width:40px;height:40px;border-radius:13px;background:#ffffff88;display:grid;place-items:center;font-size:20px}.tile b{font-size:clamp(16px,2vw,24px);display:block;letter-spacing:-.02em}.tile small{font-size:12px;opacity:.75}
+.pr{display:flex;justify-content:space-between;gap:10px;padding:9px 0;position:relative;border-bottom:1px solid var(--bd);font-size:13px}.pr i{position:absolute;left:0;bottom:-1px;height:2px;background:var(--ac)}.pr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-trend{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}.g-trend .a{grid-row:span 2}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:12px}.nums small{color:var(--mu);display:block}.nums b{font-size:22px}
+.g-data{grid-template-columns:repeat(3,minmax(0,1fr))}
+.drop{border:2px dashed #4a3f7a;border-radius:26px;padding:34px 18px;text-align:center;background:linear-gradient(180deg,#1b1630,#120f20);cursor:pointer;display:grid;gap:6px;transition:.15s}.drop:hover{border-color:var(--ac);box-shadow:0 0 0 6px #8b5cf622}.drop b{font-size:18px}.drop p,.drop small{color:var(--mu)}.drop.sm{padding:18px}.dz{font-size:30px;color:var(--ac2)}
+.lr{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd);font-size:13px}.lr .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec{list-style:none;padding:0;display:grid;gap:7px;font-size:13px}.sec li{display:flex;gap:8px}.sec li>span:first-child{width:16px}
+.tx{gap:10px}.tx .rows{flex:1;min-height:0;display:grid;gap:6px;align-content:start}
+.trow{display:grid;grid-template-columns:48px minmax(0,1fr) auto 96px;gap:12px;align-items:center;text-align:left;padding:8px 12px;border-radius:14px;background:var(--bg2)}
+.trow .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px}.trow b{text-align:right}
+.pill2{font-size:12px;background:var(--card2);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.pager{display:flex;justify-content:center;align-items:center;gap:14px}
+#v-review.on{display:grid;place-items:center}.rv{max-width:680px;width:100%;gap:10px}
+.prog{height:5px;background:var(--bd);border-radius:9px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ac)}
+.rv h3{font-size:clamp(22px,4vw,32px)}.stat b{font-size:20px}.hint{background:#fbbf2418;color:var(--wn);border-radius:12px;padding:8px 12px;font-size:13px}
+.ex{display:grid;gap:6px}.ex code{background:var(--bg2);border:1px solid var(--bd);border-radius:10px;padding:6px 10px}
+.ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ch button{padding:10px 6px;font-size:13px;text-align:center}.row2{display:flex;justify-content:space-between}
+.mid{text-align:center;align-items:center;justify-content:center;gap:10px;max-width:420px;margin:auto}.big{font-size:44px}
+#sheet{position:fixed;inset:0;display:none;place-items:center;background:#0009;backdrop-filter:blur(6px);z-index:20;padding:14px}#sheet.on{display:grid}
+.sheet-in{width:min(580px,100%);max-height:92%;overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:26px;padding:22px;position:relative;display:grid;gap:12px}
+.x{position:absolute;top:12px;right:12px;padding:4px 10px;border-radius:99px}
+.sq{color:var(--mu)}.ans{font-size:14px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:12px;padding:5px 10px;border-radius:99px;color:var(--mu)}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 4px;border-bottom:1px solid var(--bd)}td:last-child{text-align:right}
+.full{display:block;background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:10px}.steps{padding-left:20px;display:grid;gap:6px}.proofs{display:grid;gap:10px}.proofs small{color:var(--mu);display:block}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#2a2150;border:1px solid var(--ac);padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:92vw}#toast.on{opacity:1;transform:translate(-50%,0)}
+#busy{position:fixed;inset:0;display:none;place-items:center;background:#0b0a14cc;z-index:40;gap:10px;align-content:center}#busy.on{display:grid}.sp2{width:34px;height:34px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac);animation:sp 1s linear infinite;margin:auto}@keyframes sp{to{transform:rotate(360deg)}}
+#intro,#lock{height:100%;display:grid;place-items:center;padding:20px}.wl{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;max-width:1020px;width:100%}.wl.one{grid-template-columns:minmax(0,440px)}
+.brand{font-weight:800;font-size:20px;margin-bottom:18px}.brand i{font-style:normal;color:var(--ac2)}
+.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.05;letter-spacing:-.035em}.hero h1 span{color:var(--ac2)}.hero p{color:var(--mu);margin:14px 0;max-width:460px}
+.trust{list-style:none;padding:0;display:grid;gap:10px;margin:18px 0}.trust li{display:flex;gap:12px;align-items:center;color:var(--mu)}.trust b{color:var(--tx);display:block}.trust span{font-size:20px;width:38px;height:38px;border-radius:12px;background:var(--card2);display:grid;place-items:center;flex:none}
+.side{display:grid;gap:14px}.side .row{justify-content:center}
+@media(max-width:820px){
+#app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:10px;gap:10px}
+#nav{order:2;flex-direction:row;justify-content:space-around;padding:6px;border-radius:22px}#nav .lg2,#nav .sp{display:none}#nav button{width:46px;height:46px}
+#top h1,.hero p{display:none}#top{gap:8px}.askbar{max-width:none}.pill{font-size:11px;padding:5px 8px}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:7px}.seg .on{background:var(--ac);border-color:transparent}
+.pg{display:flex;flex-direction:column;gap:10px}.pg>[data-g]{display:none}
+.pg[data-p=a]>[data-g=a],.pg[data-p=b]>[data-g=b],.pg[data-p=c]>[data-g=c]{display:flex;flex:1;min-height:0}
+.pg[data-p=a]>.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:none}.pg[data-p=a]>.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dn{flex-direction:column}.dn svg{max-height:170px}.wl{grid-template-columns:1fr;gap:14px}.trust{margin:10px 0}.trust li{font-size:13px}
+.rv{padding:14px;gap:8px}.ch button{padding:8px 4px;font-size:12.5px}.rv h3{font-size:22px}
+.trow{grid-template-columns:40px minmax(0,1fr) 84px}.trow .pill2{display:none}.ch{grid-template-columns:repeat(2,minmax(0,1fr))}.drop{padding:22px 14px}
+}
+@media(max-height:560px){html,body{overflow:auto}#app{height:auto;min-height:100%}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<section id="intro"><div class="wl">
+ <div class="hero"><div class="brand">Ledger<i>ly</i></div><h1>Your money, understood. <span>Never uploaded.</span></h1>
+  <p>Drop bank statements and get categories, trends and answers. Everything happens inside this browser tab.</p>
+  <ul class="trust"><li><span>🔒</span><div><b>Stays in this tab</b>Nothing is uploaded to any server.</div></li><li><span>✈️</span><div><b>Works offline</b>Try it in airplane mode.</div></li><li><span>👁</span><div><b>Open code</b>One readable file you can inspect.</div></li></ul>
+  <button class="prove p">Prove it yourself →</button></div>
+ <div class="side"><div class="drop" id="drop"><div class="dz">⬆</div><b>Drop statements here</b><p>CSV, Excel or PDF · several files at once</p></div>
+  <input type="file" id="file" multiple accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf" hidden>
+  <div class="row"><button id="demo">Try sample data</button><button id="paste">Paste text</button><button id="rst">Restore backup</button></div><div class="err" id="err"></div></div>
+</div></section>
+<section id="lock" class="hide"><div class="wl one"><div class="card"><h3>Welcome back</h3><p class="mu" style="margin:6px 0 14px">Your saved results are encrypted on this device. Enter your passphrase to unlock them.</p><div class="ask"><input id="lp" type="password" placeholder="Passphrase" autocomplete="current-password"><button class="p" id="ul">Unlock</button></div><div class="err" id="lerr"></div><p class="mu sm" style="margin:10px 0">Forgot it? It can’t be recovered, by design. You can only delete the saved data and start fresh.</p><div class="row"><button id="lw">Delete saved data</button></div><details style="margin-top:12px"><summary class="mu">Restore from an encrypted backup</summary><textarea id="rb" rows="3" style="margin-top:8px;font:12px monospace" placeholder="Paste backup text"></textarea><button id="rbb" style="margin-top:6px">Restore</button></details></div></div></section>
+<div id="app" class="hide"><nav id="nav"></nav><main><header id="top"><h1 id="ttl">Overview</h1><span id="net" class="pill prove"></span><div class="askbar"><input id="q" placeholder="Ask: food last month, subscriptions…" autocomplete="off"><button id="send" class="p">Ask</button></div></header>
+<div id="stage"><div class="view" id="v-home"></div><div class="view" id="v-spend"></div><div class="view" id="v-trends"></div><div class="view" id="v-review"></div><div class="view" id="v-txns"></div><div class="view" id="v-data"></div></div></main></div>
+<div id="sheet"><div class="sheet-in"><button class="x" aria-label="Close">✕</button><div id="sheetBody"></div></div></div>
+<div id="busy"><div class="sp2"></div><span class="mu" style="text-align:center">Reading on your device…</span></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(n<0?'-':'')+'₹'+Math.round(Math.abs(n)).toLocaleString('en-IN');
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const COL=['--c1','--c2','--c3','--c4','--c5','--c6','--c7','--c8'].map(v=>`var(${v})`);
+let T=[],SEC=[],M={};
+
+/* ---------- categorisation ---------- */
+const RULES=[
+['Bank Charges',/sms chrg|imps-chg|issuance charges|ach charges/i],
+['Credit Card Bill',/\bcred\b|cred club|credit ?card|cc pay|credccbp|credpay/i],
+['Travel',/indian r\/|bdpg2|irctc|indigo|makemytrip/i],
+['Transport',/iocl|dmrc|netc|axis fas|fastag/i],
+['Subscriptions',/apple|netflix|spotify/i],
+['Income',/salary|payroll|interest cr|refund|cashback|dividend|credit interest/i],
+['Rent & Bills',/\brent\b|electric|bescom|tneb|msedcl|water bill|\bgas\b|broadband|airtel|jio|vodafone|recharge|bill ?pay|insurance|lic\b|maintenance/i],
+['EMI & Loans',/\bemi\b|loan|mortgage|hdfc ?ltd|credit card pay|cc pay/i],
+['Food & Dining',/swiggy|zomato|restaurant|cafe|coffee|starbucks|dominos|pizza|mcdonald|kfc|bakery|dining|food/i],
+['Groceries',/bigbasket|blinkit|zepto|grocer|dmart|supermarket|reliance fresh|vegetable|milk|mart\b/i],
+['Transport',/uber|ola\b|rapido|metro|fuel|petrol|diesel|toll|fastag|\bcab/i],
+['Travel',/irctc|railway|flight|indigo|air ?india|vistara|makemytrip|goibibo|yatra|hotel|oyo|airbnb|booking\.com|holiday/i],
+['Shopping',/amazon|flipkart|myntra|ajio|meesho|nykaa|mall|store|retail|shopping/i],
+['Subscriptions',/netflix|spotify|prime|hotstar|youtube|apple\.com|google play|subscription|icloud|disney/i],
+['Health',/pharm|apollo|hospital|clinic|medic|1mg|doctor|lab\b|diagnostic/i],
+['Entertainment',/bookmyshow|pvr|inox|movie|game|steam/i],
+['Cash',/\batm\b|cash wd|cash withdrawal/i],
+['Transfers',/upi|neft|imps|rtgs|transfer/i]];
+const ALIAS={food:'Food & Dining',eat:'Food & Dining',eating:'Food & Dining',restaurants:'Food & Dining',dining:'Food & Dining',grocery:'Groceries',groceries:'Groceries',transport:'Transport',cab:'Transport',travel:'Travel',flight:'Travel',flights:'Travel',hotel:'Travel',trip:'Travel',shopping:'Shopping',bills:'Rent & Bills',rent:'Rent & Bills',emi:'EMI & Loans',loan:'EMI & Loans',health:'Health',medical:'Health',entertainment:'Entertainment',movies:'Entertainment',cash:'Cash',subscriptions:'Subscriptions',transfers:'Transfers'};
+
+/* ---------- security checks (all local) ---------- */
+async function secChecks(file,text){
+ const r=[];const add=(ok,n,note)=>r.push({ok,n,note});
+ add(window.isSecureContext,'Secure connection (HTTPS)',window.isSecureContext?'Page is served over an encrypted channel.':'Not secure: avoid using real data here.');
+ let blocked=false;try{await fetch('https://example.com/',{mode:'no-cors',cache:'no-store'})}catch(e){blocked=true}
+ add(blocked?true:'w','Outbound network calls',blocked?'Verified: this page cannot send data to any other site.':'Could not verify network lock. This app still sends nothing.');
+ if(file){const okExt=/\.(csv|tsv|txt|xlsx|xls|pdf)$/i.test(file.name);add(okExt,'File type',okExt?'Supported statement format.':'Unexpected extension.');add(file.size<=15e6,'File size',(file.size/1024).toFixed(0)+' KB (limit 15 MB).')}
+ const bin=/[\x00-\x08\x0E-\x1F]/.test(text.slice(0,4000))||text.startsWith('PK')||text.startsWith('%PDF')||text.startsWith('MZ');
+ add(!bin,'Content is plain text',bin?'Binary or executable signature found. Rejected.':'No binary or executable signatures.');
+ const mark=/<\s*(script|iframe|object|embed)\b|javascript:|onerror\s*=/i.test(text);
+ add(!mark,'No embedded scripts',mark?'Script-like content found. It is shown as plain text only.':'No HTML or script content found.');
+ const f=(text.match(/(^|[,;\t"])\s*[=+\-@][A-Za-z(]/gm)||[]).filter(x=>/[=@]/.test(x)).length;
+ add(f===0?true:'w','Spreadsheet formula injection',f?f+' cell(s) start with = or @. Treated as text. Be careful before opening the file in Excel.':'No formula-style cells.');
+ const acc=(text.match(/\b\d{9,18}\b/g)||[]).length;
+ add(acc?'w':true,'Sensitive numbers',acc?acc+' long numbers (account/card-like). They stay in memory only and are masked in the display.':'No long account-like numbers.');
+ add(true,'Storage','Original files are never stored. Only parsed results can be saved, AES-256 encrypted with your passphrase.');
+ return r}
+
+/* ---------- parsing ---------- */
+function csv(text){const d=[',',';','\t','|'].map(x=>[x,(text.split('\n',5).join('\n').split(x).length)]).sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],c='',q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch=='"'){if(text[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch=='"')q=true;else if(ch==d){row.push(c);c=''}
+  else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&text[i+1]=='\n')i++;row.push(c);c='';if(row.some(x=>x.trim()))rows.push(row);row=[]}
+  else c+=ch}
+ row.push(c);if(row.some(x=>x.trim()))rows.push(row);return rows}
+const num=s=>{if(s==null)return NaN;s=String(s).trim();if(!s)return NaN;let neg=/^\(.*\)$|-|\bdr\b/i.test(s)&&!/\bcr\b/i.test(s);const v=parseFloat(s.replace(/[^0-9.]/g,''));return isNaN(v)?NaN:(neg?-v:v)};
+function dateOrder(vals){let a=0,b=0;for(const v of vals){const m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.]\d{2,4}/);if(m){if(+m[1]>12)a++;if(+m[2]>12)b++}}return b>a?'mdy':'dmy'}
+function pdate(s,o){s=s.trim();let m;
+ if(m=s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/))return new Date(Date.UTC(+m[1],m[2]-1,+m[3]));
+ if(m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/)){let[x,y]=o=='dmy'?[m[1],m[2]]:[m[2],m[1]],yr=+m[3];if(yr<100)yr+=2000;return new Date(Date.UTC(yr,y-1,+x))}
+ if(m=s.match(/^(\d{1,2})[\s\-]([A-Za-z]{3})[a-z]*[\s\-,]*(\d{2,4})/)){let mi=MN.findIndex(z=>z.toLowerCase()==m[2].toLowerCase()),yr=+m[3];if(yr<100)yr+=2000;if(mi>=0)return new Date(Date.UTC(yr,mi,+m[1]))}
+ return null}
+/* ---------- maths ---------- */
+const mk=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');
+const mlabel=k=>MN[+k.slice(5)-1]+' '+k.slice(2,4);
+function crunch(){
+ const live=T.filter(t=>t.cat!=='Self transfer'),inc=live.filter(t=>t.amt>0&&t.cat!=='Refund'),ref=live.filter(t=>t.cat==='Refund'),exp=live.filter(t=>t.amt<0);const sum=a=>a.reduce((s,t)=>s+Math.round(t.amt*100),0)/100;
+ M.income=sum(inc);M.spend=-sum(exp)-sum(ref);M.net=M.income-M.spend;M.rate=M.income>0?M.net/M.income:0;
+ M.months=[...new Set(T.map(t=>mk(t.d)))];
+ M.byMonth=M.months.map(k=>({k,label:mlabel(k),a:sum(inc.filter(t=>mk(t.d)==k)),b:-sum(exp.filter(t=>mk(t.d)==k))-sum(ref.filter(t=>mk(t.d)==k))}));
+ const c={};exp.forEach(t=>c[t.cat]=(c[t.cat]||0)-t.amt);M.byCat=Object.entries(c).sort((a,b)=>b[1]-a[1]);
+ const mm={};exp.forEach(t=>{(mm[t.m]=mm[t.m]||{n:0,s:0,mo:new Set(),v:[]});const x=mm[t.m];x.n++;x.s-=t.amt;x.mo.add(mk(t.d));x.v.push(-t.amt)});
+ M.merch=Object.entries(mm).sort((a,b)=>b[1].s-a[1].s);
+ M.recur=M.merch.filter(([k,x])=>x.mo.size>=3&&x.n>=3&&(Math.max(...x.v)-Math.min(...x.v))<=0.25*Math.max(...x.v)).map(([k,x])=>[k,x.s/x.mo.size,x.mo.size]);
+ const v=exp.map(t=>-t.amt),mean=v.reduce((a,b)=>a+b,0)/(v.length||1),sd=Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/(v.length||1));
+ M.odd=exp.filter(t=>-t.amt>mean+2.5*sd).sort((a,b)=>a.amt-b.amt).slice(0,5);
+ const days=Math.max(1,Math.round((T[T.length-1].d-T[0].d)/864e5)+1);M.perDay=M.spend/days;
+ const full=M.byMonth.slice(-4);M.forecast=full.reduce((s,x)=>s+x.b,0)/full.length;
+ let run=0,last='';M.cum=[];T.forEach(t=>{run+=t.amt;M.cum.push([t.d,run])})}
+
+/* ---------- charts (inline SVG) ---------- */
+const table=(rows)=>`<table>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+
+/* ---------- local assistant ---------- */
+function pickMonth(q){const m=q.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:\s*'?(\d{2,4}))?/);
+ const last=M.months[M.months.length-1];
+ if(/last month|previous month/.test(q))return M.months[M.months.length-2]||last;
+ if(/this month|current month/.test(q))return last;
+ if(m){const mi=MN.findIndex(z=>z.toLowerCase()==m[1]);const c=M.months.filter(k=>+k.slice(5)==mi+1);if(m[2]){const y=m[2].length==2?'20'+m[2]:m[2];return c.find(k=>k.startsWith(y))||null}return c[c.length-1]||null}return undefined}
+function answer(raw){const q=raw.toLowerCase();const mo=pickMonth(q);
+ if(mo===null)return 'I couldn’t find that month in your statement. Months available: '+M.months.map(mlabel).join(', ')+'.';
+ const inM=t=>!mo||mk(t.d)==mo,when=mo?' in '+mlabel(mo):' overall';
+ let cat=null;for(const w in ALIAS)if(new RegExp('\\b'+w+'\\b').test(q))cat=ALIAS[w];
+ if(!cat)for(const[c]of M.byCat)if(q.includes(c.toLowerCase()))cat=c;
+ if(/forecast|predict|next month|expect/.test(q))return `Based on your last ${Math.min(4,M.byMonth.length)} months, I’d expect around <b>${fmt(M.forecast)}</b> of spending next month. Recurring payments detected: ${M.recur.length}.`;
+ if(/subscri|recurr|regular|repeat/.test(q))return M.recur.length?'Likely recurring payments:'+table(M.recur.map(r=>[r[0],fmt(r[1])+'/mo'])):'I didn’t find payments that repeat at a steady amount across 3+ months.';
+ if(/unusual|anomal|outlier|suspicious|odd|spike/.test(q))return M.odd.length?'Unusually large expenses:'+table(M.odd.map(t=>[t.d.toISOString().slice(0,10)+' '+t.desc.slice(0,28),fmt(-t.amt)])):'Nothing stands out as unusually large.';
+ if(/trend|month by month|monthly|over time|chart|graph/.test(q)&&!cat)return 'Here is the month-by-month picture:<div class="scroll">'+barChart(M.byMonth)+'</div>';
+ if(cat){const x=T.filter(t=>t.amt<0&&t.cat==cat&&inM(t)),s=-x.reduce((a,t)=>a+t.amt,0);if(!x.length)return `No <b>${esc(cat)}</b> spending${when}.`;
+  const bm=M.months.map(k=>({label:mlabel(k),a:0,b:-T.filter(t=>t.amt<0&&t.cat==cat&&mk(t.d)==k).reduce((a,t)=>a+t.amt,0)}));
+  return `You spent <b>${fmt(s)}</b> on ${esc(cat)}${when} across ${x.length} transactions.`+(mo?'':'<div class="scroll">'+barChart(bm)+'</div>')+table(x.sort((a,b)=>a.amt-b.amt).slice(0,5).map(t=>[t.desc.slice(0,32),fmt(-t.amt)]))}
+ const mer=M.merch.find(([k])=>k.length>3&&q.includes(k.toLowerCase()));if(mer)return `You spent <b>${fmt(mer[1].s)}</b> at ${esc(mer[0])} in ${mer[1].n} payments.`;
+ if(/top|biggest|largest|most|highest/.test(q)){if(/merchant|where|who|payee/.test(q))return 'Top places you pay:'+table(M.merch.slice(0,6).map(([k,x])=>[k,fmt(x.s)]));
+  const x=T.filter(t=>t.amt<0&&inM(t)).sort((a,b)=>a.amt-b.amt).slice(0,5);return 'Biggest expenses'+when+':'+table(x.map(t=>[t.d.toISOString().slice(0,10)+' '+t.desc.slice(0,26),fmt(-t.amt)]))}
+ if(/save|saving/.test(q)){const b=M.byMonth.find(z=>z.k==mo);return b?`${mlabel(mo)}: income ${fmt(b.a)}, spend ${fmt(b.b)}, saved <b>${fmt(b.a-b.b)}</b>.`:`Overall you saved <b>${fmt(M.net)}</b>, a savings rate of <b>${(M.rate*100).toFixed(0)}%</b>.`}
+ if(/income|earn|salary/.test(q)){const b=M.byMonth.find(z=>z.k==mo);return `Income${when}: <b>${fmt(b?b.a:M.income)}</b>.`}
+ if(/average|daily|per day|a day/.test(q))return `You spend about <b>${fmt(M.perDay)}</b> per day, or ${fmt(M.perDay*30)} per 30 days.`;
+ if(/spen|spent|expense|cost/.test(q)){const b=M.byMonth.find(z=>z.k==mo);return `Total spending${when}: <b>${fmt(b?b.b:M.spend)}</b>.`}
+ if(/summary|overview|insight|tip|advice|how am i/.test(q)){const t=M.byCat[0];return `Summary: you earned ${fmt(M.income)} and spent ${fmt(M.spend)}, saving ${(M.rate*100).toFixed(0)}%. Your biggest category is <b>${esc(t[0])}</b> at ${fmt(t[1])} (${Math.round(t[1]/M.spend*100)}%). ${M.rate<.1?'Savings are below 10%, so trimming your top category is the quickest lever.':'That is a healthy savings rate.'}`}
+ return 'I can help with spending by category or month, top expenses, merchants, trends, savings, subscriptions, unusual payments and next-month forecasts. Try one of the suggestions below.'}
+
+function sample(){const rows=['Date,Narration,Debit,Credit'];let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ const P=(d,n,dr,cr)=>rows.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()},${n},${dr||''},${cr||''}`);
+ const food=['SWIGGY ORDER','ZOMATO','STARBUCKS COFFEE','DOMINOS PIZZA'],gro=['BIGBASKET','BLINKIT','DMART'],oth=['AMAZON PAY','FLIPKART','MYNTRA','UBER TRIP','OLA CABS','APOLLO PHARMACY','BOOKMYSHOW'];
+ for(let m=0;m<6;m++){const y=2026,mo=m+5-5+(m>=0?5-5:0);const base=new Date(2026,m+1-1,1);
+  const b=(d)=>new Date(2026,m,d);
+  P(b(1),'SALARY ACME CORP',0,85000);P(b(3),'RENT UPI LANDLORD',22000,0);P(b(5),'NETFLIX.COM',649,0);P(b(6),'SPOTIFY',119,0);P(b(8),'HOME LOAN EMI',14500,0);P(b(10),'AIRTEL BROADBAND',999,0);P(b(12),'ELECTRICITY BILL',1500+Math.round(rnd()*900),0);
+  for(let i=0;i<9;i++)P(b(2+Math.floor(rnd()*26)),food[Math.floor(rnd()*4)]+' '+Math.floor(rnd()*99999),Math.round(180+rnd()*700),0);
+  for(let i=0;i<5;i++)P(b(2+Math.floor(rnd()*26)),gro[Math.floor(rnd()*3)],Math.round(400+rnd()*1800),0);
+  for(let i=0;i<5;i++)P(b(2+Math.floor(rnd()*26)),oth[Math.floor(rnd()*7)],Math.round(150+rnd()*2500),0);
+  if(m==3)P(b(18),'AMAZON PAY LAPTOP',64999,0);if(m==2)P(b(20),'MAKEMYTRIP FLIGHT DEL-BOM',8400,0)}
+ return rows.join('\n')}
+/* ---------- v2: formats, categories, encrypted vault ---------- */
+let COLS='',KEY=null,SALT=null;const VK='ledgerly_vault_v1';
+const ICON={'Food & Dining':'🍽️','Groceries':'🛒','Transport':'🚗','Travel':'✈️','Shopping':'🛍️','Rent & Bills':'🏠','EMI & Loans':'🏦','Subscriptions':'📺','Health':'💊','Entertainment':'🎬','Cash':'💵','Transfers':'🔁','Credit Card Bill':'💳','Self transfer':'🔄','Bank Charges':'🧾','Other':'📦'};
+function merge(a,b){const K=t=>t.d.getTime()+'|'+t.desc+'|'+t.amt,ca={},used={},out=[...a];a.forEach(t=>ca[K(t)]=(ca[K(t)]||0)+1);b.forEach(t=>{const k=K(t);used[k]=(used[k]||0)+1;if(used[k]>(ca[k]||0))out.push(t)});return out.sort((x,y)=>x.d-y.d)}
+function xlsText(buf){if(typeof XLSX=='undefined')throw new Error('Excel reader failed to load. Check your connection.');const wb=XLSX.read(buf,{type:'array',cellDates:true});for(const n of wb.SheetNames){const t=XLSX.utils.sheet_to_csv(wb.Sheets[n],{dateNF:'yyyy-mm-dd'});try{parse(t);return t}catch(e){}}throw new Error('No sheet with a recognisable transaction table was found.')}
+async function pdfLines(buf){if(typeof pdfjsLib=='undefined')throw new Error('PDF reader failed to load. Check your connection.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ let pdf;try{pdf=await pdfjsLib.getDocument({data:buf}).promise}catch(e){throw new Error(/password/i.test(e.name+e.message)?'This PDF is password-protected. Remove the password and try again.':'Could not open this PDF.')}
+ const L=[];for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent(),g={};c.items.forEach(i=>{const y=Math.round(i.transform[5]/3);(g[y]=g[y]||[]).push(i)});Object.keys(g).map(Number).sort((a,b)=>b-a).forEach(y=>L.push(g[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim()))}
+ if(!L.join('').trim())throw new Error('No text found in this PDF. Scanned images are not supported yet.');return L}
+const DRE=/^\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[\s\-][A-Za-z]{3}[a-z]*[\s\-,]*\d{2,4})/,NRE=/\(?-?\d[\d,]*\.\d{1,2}\)?(?:\s?(?:Cr|Dr)\b)?/gi;
+function lines2csv(L){const R=[];let prev=null;const val=s=>Math.abs(parseFloat(s.replace(/[^0-9.]/g,'')));
+ for(const l of L){const m=l.match(DRE),ns=l.match(NRE)||[];
+  if(m&&ns.length){const desc=l.slice(m[0].length,l.indexOf(ns[0])).replace(DRE,'').replace(/[",]/g,' ').trim(),n=ns.length;let amt,bal=n>1?val(ns[n-1]):null,cr;
+   if(n>=3){const wd=val(ns[n-3]);amt=wd>0?wd:val(ns[n-2]);cr=!(wd>0)}
+   else{amt=val(n>1?ns[n-2]:ns[0]);if(bal!=null&&prev!=null)cr=bal>prev;else cr=/cr\b/i.test(ns[n>1?n-2:0])||(!/dr\b/i.test(ns.join(' '))&&/salary|credit|refund|deposit|interest|cashback|received/i.test(desc))}
+   if(bal!=null)prev=bal;R.push({d:m[1],desc,amt,cr,bal})}
+  else if(!m&&!ns.length&&R.length&&l.length<60&&!/page|statement|balance|total|opening|closing/i.test(l))R[R.length-1].desc+=' '+l.replace(/[",]/g,' ')}
+ if(!R.length)throw new Error('No transaction rows recognised in this PDF. Try the bank’s CSV or Excel export.');
+ return 'Date,Narration,Debit,Credit,Balance\n'+R.map(r=>`"${r.d}","${r.desc}",${r.cr?'':r.amt},${r.cr?r.amt:''},${r.bal??''}`).join('\n')}
+/* vault: PBKDF2-SHA256 (600k) -> AES-256-GCM. Passphrase is never stored. */
+const hasVault=()=>{try{return !!localStorage.getItem(VK)}catch(e){return false}};
+const b64=b=>{let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(p,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['wrapKey','unwrapKey'])}
+function wipeBtn(b){let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Click again to delete forever';setTimeout(()=>{armed=false;b.textContent='Delete saved data'},4000)}else{try{localStorage.removeItem(VK)}catch(e){}KEY=null;SALT=null;T=[];M={};['#app','#lock'].forEach(s=>$(s).classList.add('hide'));$('#intro').classList.remove('hide')}}}
+function renderVault(){const v=$('#vbar');
+ if(KEY){v.innerHTML=`<b>🔒 Encrypted &amp; saved on this device</b> · ${T.length} transactions<div class="row" style="justify-content:flex-start;margin-top:10px"><button id="lk">Lock</button><button id="bk">Copy encrypted backup</button><button id="dl">Delete saved data</button></div><p class="mu" style="font-size:12px;margin:8px 0 0">Only parsed results are stored, never the original file. If you lose your passphrase, the data is gone for good.</p>`;$('#lk').onclick=lockNow;wipeBtn($('#dl'));$('#bk').onclick=copyBackup}
+ else{v.innerHTML=`<b>Save these results, encrypted</b><p class="mu" style="font-size:13px;margin:4px 0 10px">Your passphrase is your password and your encryption key. It can’t be reset or recovered. Use 10+ characters.</p><div class="ask" style="flex-wrap:wrap"><input id="p1" type="password" placeholder="Passphrase" autocomplete="new-password"><input id="p2" type="password" placeholder="Repeat passphrase" autocomplete="new-password"><button class="p" id="sv">Encrypt &amp; save</button></div><div class="err" id="verr"></div>`;
+  $('#sv').onclick=async()=>{const a=$('#p1').value,e=$('#verr');e.textContent='';if(a.length<10)return e.textContent='Passphrase must be at least 10 characters.';if(a!==$('#p2').value)return e.textContent='Passphrases do not match.';
+   try{$('#sv').textContent='Encrypting…';await newVault(a);renderVault()}catch(x){KEY=null;e.textContent='Could not save here (browser storage or crypto unavailable).';$('#sv').textContent='Encrypt & save'}}}}
+$('#lp').onkeydown=e=>{if(e.key==='Enter')$('#ul').click()};wipeBtn($('#lw'));
+/* ---------- v3: robust parser, balance reconciliation, payee extraction, learnable categories ---------- */
+let RULEMAP={},RECON='';
+const STOP=/^(LTD|PVT|LIMITED|WDL|DEP|UPI|IMPS|NEFT|RTGS|POS|ATM|ACH|ECS|NACH|DR|CR|TO|BY|FROM|PAYMENT|PAID|PURCHASE|TRANSFER|TFR|TXN|REF|ID|NO|MOB|MOBILE|BANK|PAY|DEBIT|CREDIT|CARD|ONLINE|INB|MMT|BIL|BILLPAY|PYMT|P2A|P2M|P2P|OKAXIS|OKHDFCBANK|OKSBI|OKICICI|YBL|IBL|PTYES|PAYTM|SBIN|YESB|UTIB|ICIC|KKBK|PUNB|BARB|CNRB|IDIB|UBIN)$/i;
+function merchant(d){const u=d.match(/UPI\/(?:DR|CR)\/[^\/]*\/([^\/]+)/i);if(u){const n=u[1].replace(/[^A-Za-z ]/g,' ').replace(/\s+/g,' ').trim().toUpperCase();if(n.length>1)return n}const seen=new Set(),tk=[];for(let x of d.split(/[\/\-|*,:;\s]+/)){if(/\d{4}/.test(x))continue;x=x.split('@')[0].replace(/[^A-Za-z]/g,'');const u=x.toUpperCase();if(x.length<3||STOP.test(x)||seen.has(u))continue;seen.add(u);tk.push(u)}return tk.slice(0,2).join(' ')||'UNKNOWN'}
+function categorise(t){const m=t.m||merchant(t.desc);if(RULEMAP[m])return RULEMAP[m];if(t.amt>0)return/refu|reversal|rcradj|cashback/i.test(t.desc)?'Refund':'Income';for(const[c,r]of RULES)if(c!=='Income'&&r.test(t.desc))return c;return'Other'}
+function parse(text){const rows=csv(text);let h=-1;
+ for(let i=0;i<Math.min(rows.length,50);i++){const j=rows[i].map(x=>x.toLowerCase());if(j.some(x=>/date|\bdt\b/.test(x))&&j.some(x=>/debit|credit|withdraw|deposit|amount|amt|\bdr\b|\bcr\b|paid (in|out)|money (in|out)/.test(x))){h=i;break}}
+ if(h<0)throw new Error('Could not find a header row with a Date column and Debit/Credit/Amount columns.');
+ const H=rows[h].map(x=>x.trim().toLowerCase()),ix=(re,ex)=>H.findIndex(x=>re.test(x)&&!(ex&&ex.test(x))),body=rows.slice(h+1);
+ const dc=H.map((x,i)=>/date|\bdt\b/.test(x)?i:-1).filter(i=>i>=0),iD=dc.find(i=>!/value/.test(H[i]))??dc[0];
+ let iDr=ix(/debit|withdraw|\bdr\b|paid out|money out/,/bal/),iCr=ix(/credit|deposit|\bcr\b|paid in|money in/,/bal/),iTy=ix(/^type|dr\/cr|cr\/dr|indicator/),iA=ix(/amount|amt/,/bal/),iB=ix(/bal/);
+ if(iDr>=0&&iDr===iCr){iTy=iDr;iDr=iCr=-1}
+ let iT=ix(/desc|narr|particular|detail|remark|payee|merchant|transaction/,/date|amount|bal|type/);
+ if(iT<0){let bl=0;H.forEach((_,c)=>{if(c===iD)return;const l=body.slice(0,20).reduce((s,r)=>s+(/[A-Za-z]/.test(r[c]||'')?(r[c]||'').length:0),0);if(l>bl){bl=l;iT=c}})}
+ const o=dateOrder(body.map(r=>r[iD]||'')),out=[];let skip=0;
+ for(const r of body){const d=pdate(r[iD]||'',o);if(!d){skip++;continue}let a=NaN;
+  const dr=iDr>=0?num(r[iDr]):NaN,cr=iCr>=0?num(r[iCr]):NaN;
+  if(!isNaN(dr)&&dr!==0)a=-Math.abs(dr);else if(!isNaN(cr)&&cr!==0)a=Math.abs(cr);
+  if(isNaN(a)&&(iA>=0||iTy>=0)){const v=num(r[iA>=0?iA:iTy]);if(!isNaN(v)&&v!==0){a=v;if(iA>=0&&iTy>=0&&iTy!==iA){const t=(r[iTy]||'').toLowerCase();if(/^d|debit|withdraw/.test(t))a=-Math.abs(v);else if(/^c|credit|deposit/.test(t))a=Math.abs(v)}}}
+  if(isNaN(a)){skip++;continue}
+  out.push({d,desc:(r[iT]||'').replace(/\d{9,}/g,x=>'••••'+x.slice(-4)).trim(),amt:a,bal:iB>=0?num(r[iB]):NaN})}
+ if(!out.length)throw new Error('Found the header but no valid transactions.');
+ /* reconcile with running balance: the balance chain is the ground truth for direction */
+ let recon='No balance column found, so debit/credit is taken from the columns as labelled.';const n=out.length;
+ if(n>3&&out.filter(t=>!isNaN(t.bal)).length>=n*.8){const ok=(a,b,t)=>Math.abs(Math.abs(a-b)-Math.abs(t.amt))<0.05;let f=0,rv=0;
+  for(let i=1;i<n;i++)if(ok(out[i].bal,out[i-1].bal,out[i]))f++;for(let i=0;i<n-1;i++)if(ok(out[i].bal,out[i+1].bal,out[i]))rv++;
+  const rev=rv>f,m=Math.max(f,rv);let fix=0;
+  if(m>=(n-1)*.6){for(let i=0;i<n;i++){const j=rev?i+1:i-1;if(j<0||j>=n)continue;const dl=out[i].bal-out[j].bal;if(Math.abs(Math.abs(dl)-Math.abs(out[i].amt))<0.05&&dl&&Math.sign(dl)!==Math.sign(out[i].amt)){out[i].amt=Math.sign(dl)*Math.abs(out[i].amt);fix++}}
+   recon=`Balance check passed for ${m} of ${n-1} rows${rev?' (newest-first order detected)':''}${fix?`; I corrected the debit/credit direction of ${fix}`:'; no corrections were needed'}.`}
+  else recon='Running balance did not reconcile, so debit/credit comes from the columns as labelled. Please review the sample below.'}
+ out.forEach(t=>{t.m=merchant(t.desc);t.cat=categorise(t)});out.sort((a,b)=>a.d-b.d);
+ out.skipped=skip;out.recon=recon;out.cols=[iD,iT,iDr,iCr,iA,iTy,iB].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=>H[i]).join(' / ');return out}
+/* ---------- v4: column-aware PDF table reader (uses the header's x-positions, not number formats) ---------- */
+async function pdfToCsv(buf){
+ if(typeof pdfjsLib=='undefined')throw new Error('PDF reader failed to load. Check your connection.');
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ let pdf;try{pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise}catch(e){throw new Error(/password/i.test(e.name+e.message)?'This PDF is password-protected. Remove the password and try again.':'Could not open this PDF.')}
+ const pages=[];
+ for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent(),its=c.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5],w:i.width}));
+  its.sort((a,b)=>b.y-a.y||a.x-b.x);const L=[];its.forEach(i=>{const l=L[L.length-1];if(l&&Math.abs(l.y-i.y)<2.5)l.it.push(i);else L.push({y:i.y,it:[i]})});L.forEach(l=>l.it.sort((a,b)=>a.x-b.x));pages.push(L)}
+ const KW=/amount|amt|balance|bal\b|debit|credit|withdraw|deposit|type|remark|narration|particular|description|detail|\bdr\b|\bcr\b/i;let cols=null;
+ for(const L of pages){for(const l of L){const m=[];l.it.forEach(i=>{const q=m[m.length-1];if(q&&i.x-(q.x+q.w)<8){q.s+=' '+i.s;q.w=i.x+i.w-q.x}else m.push({...i})});
+  if(m.length>=3&&m.some(c=>/date|\bdt\b/i.test(c.s))&&m.filter(c=>KW.test(c.s)).length>=2&&m.some(c=>/debit|credit|withdraw|deposit|amount|amt|\bdr\b|\bcr\b/i.test(c.s))){cols=m;break}}if(cols)break}
+ if(!cols)return inferTable(pages)||lines2csv(await pdfLines(buf));
+ const bd=cols.slice(1).map((c,i)=>(cols[i].x+cols[i].w+c.x)/2),colOf=i=>{const cx=i.x+i.w/2;let k=0;while(k<bd.length&&cx>bd[k])k++;return k};
+ let D=cols.findIndex(c=>/date|\bdt\b/i.test(c.s)&&!/value/i.test(c.s));if(D<0)D=0;let X=cols.findIndex(c=>/remark|narration|particular|description|detail/i.test(c.s));if(X<0)X=cols.length-1;
+ const isDate=s=>s.length<26&&DRE.test(s),out=[];
+ for(const L of pages){const lines=L.map(l=>{const c=cols.map(()=>[]);l.it.forEach(i=>c[colOf(i)].push(i.s));return{y:l.y,c:c.map(a=>a.join(' '))}});
+  const R=lines.filter(l=>isDate(l.c[D]));if(!R.length)continue;
+  const dif=R.slice(1).map((r,i)=>R[i].y-r.y).filter(v=>v>1).sort((a,b)=>a-b),thr=(dif[dif.length>>1]||24)*0.6,rec=R.map(r=>({r,t:[{y:r.y,s:r.c[X]}]}));
+  /* wrapped remark lines may sit above or below the row: attach each to the nearest dated row */
+  lines.forEach(l=>{if(R.includes(l)||!l.c[X]||l.c.some((s,k)=>s&&k!==X))return;let b=null,bs=1e9;rec.forEach(x=>{const d=Math.abs(x.r.y-l.y);if(d<bs){bs=d;b=x}});if(b&&bs<=thr)b.t.push({y:l.y,s:l.c[X]})});
+  rec.forEach(x=>{const c=x.r.c.slice();c[X]=x.t.filter(z=>z.s).sort((a,b)=>b.y-a.y).map(z=>z.s).join(' ');out.push(c)})}
+ if(!out.length)return inferTable(pages)||lines2csv(await pdfLines(buf));
+ const q=s=>'"'+String(s).replace(/"/g,'""')+'"';return cols.map(c=>q(c.s)).join(',')+'\n'+out.map(r=>r.map(q).join(',')).join('\n')}
+/* header-less PDFs: infer columns from the data itself, identify the balance column by the running-balance chain */
+function inferTable(pages){
+ const isD=s=>s.length<26&&DRE.test(s),pn=s=>/^[\d,]+(\.\d{1,2})?$/.test(s)?num(s):NaN,P=[];
+ pages.forEach((L,pi)=>L.forEach(l=>{if(isD(l.it[0].s))P.push({l,pi})}));const n=P.length;if(n<4)return null;
+ const iv=P.flatMap(d=>d.l.it.map(i=>[i.x,i.x+i.w])).sort((a,b)=>a[0]-b[0]),sp=[];
+ iv.forEach(v=>{const q=sp[sp.length-1];if(q&&v[0]<=q[1]+1)q[1]=Math.max(q[1],v[1]);else sp.push([v[0],v[1]])});
+ const bd=sp.slice(1).map((s,i)=>(sp[i][1]+s[0])/2),col=i=>{const c=i.x+i.w/2;let k=0;while(k<bd.length&&c>bd[k])k++;return k},split=l=>{const c=sp.map(()=>[]);l.it.forEach(i=>c[col(i)].push(i.s));return c.map(a=>a.join(' '))};
+ const cells=P.map(d=>split(d.l));
+ const kind=sp.map((_,k)=>{const t=cells.map(r=>r[k]).filter(s=>s&&s!=='-');if(!t.length)return'x';if(t.filter(isD).length>=t.length*.9)return'd';return t.filter(s=>!isNaN(pn(s))).length>=t.length*.9?'n':'t'});
+ const N=[],T2=[];kind.forEach((k,i)=>{if(k=='n')N.push(i);if(k=='t')T2.push(i)});const D=kind.indexOf('d');if(N.length<2||D<0||!T2.length)return null;
+ const V=N.map(k=>cells.map(r=>pn(r[k])));let best=null;
+ N.forEach((_,bi)=>{const B=V[bi];if(B.filter(x=>!isNaN(x)).length<n*.9)return;for(const dir of[-1,1]){let m=0;for(let i=0;i<n;i++){const j=i+dir;if(j<0||j>=n)continue;const d=Math.abs(B[i]-B[j]);if(V.some((C,ci)=>ci!==bi&&!isNaN(C[i])&&Math.abs(C[i]-d)<.02))m++}if(!best||m>best.m)best={bi,dir,m}}});
+ if(!best||best.m<(n-1)*.6)return null;
+ const B=V[best.bi],role=V.map(()=>[0,0]);
+ V.forEach((C,ci)=>{if(ci!==best.bi)for(let i=0;i<n;i++){const j=i+best.dir;if(!isNaN(C[i])&&j>=0&&j<n)role[ci][B[i]-B[j]>0?1:0]++}});
+ const dt=P.map((d,i)=>[{y:d.l.y,s:T2.map(k=>cells[i][k]).join(' ')}]);
+ pages.forEach((L,pi)=>{const ls=[];
+  L.forEach(l=>{const ri=P.findIndex(d=>d.l===l);if(ri>=0)ls.push({y:l.y,r:ri});else{const c=split(l);if(c.some((s,k)=>s&&!T2.includes(k)))return;const s=T2.map(k=>c[k]).join(' ').trim();if(s)ls.push({y:l.y,s,r:-1})}});
+  const di=ls.map((x,i)=>x.r>=0?i:-1).filter(i=>i>=0);if(!di.length)return;
+  const ys=di.map(i=>ls[i].y),df=ys.slice(1).map((y,i)=>ys[i]-y).filter(v=>v>1).sort((a,b)=>a-b),lim=(df[df.length>>1]||60)*.9,add=(i,r)=>dt[r].push({y:ls[i].y,s:ls[i].s});
+  /* wrapped text between two rows is split at the largest vertical gap (the cell padding) */
+  di.forEach((a,t)=>{const b=di[t+1];
+   if(t==0)for(let i=a-1;i>=0&&ls[a].y-ls[i].y<=lim;i--)add(i,ls[a].r);
+   if(b===undefined){for(let i=a+1;i<ls.length&&ls[a].y-ls[i].y<=lim;i++)add(i,ls[a].r);return}
+   const seq=[];for(let i=a;i<=b;i++)seq.push(i);if(seq.length<3)return;let sp2=0,mg=-1;for(let g=0;g<seq.length-1;g++){const d=ls[seq[g]].y-ls[seq[g+1]].y;if(d>mg){mg=d;sp2=g}}
+   seq.slice(1,-1).forEach((i,k)=>add(i,k<sp2?ls[a].r:ls[b].r))})});
+ const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+ return 'Date,Details,Debit,Credit,Balance\n'+P.map((d,i)=>{const j=i+best.dir;let a=0,cc=-1;V.forEach((C,ci)=>{if(ci!==best.bi&&a===0&&!isNaN(C[i])&&C[i]>0){a=C[i];cc=ci}});
+  const cr=j>=0&&j<n?B[i]-B[j]>0:cc>=0&&role[cc][1]>role[cc][0];
+  return [q(cells[i][D]),q(dt[i].sort((x,y)=>y.y-x.y).map(z=>z.s).join(' ').replace(/(^|\s)-(?=\s|$)/g,' ').replace(/\s+/g,' ').trim()),cr?'':a,cr?a:'',B[i]].join(',')}).join('\n')}
+/* ---------- v5 (SPEC-001 alignment): key hierarchy, auto-lock, throttling, backup ---------- */
+let META=null,IDLE=null,FAILS=0,HOLD=0;
+async function newVault(p){const salt=crypto.getRandomValues(new Uint8Array(16)),wiv=crypto.getRandomValues(new Uint8Array(12)),kek=await derive(p,salt),dek=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']),wk=await crypto.subtle.wrapKey('raw',dek,kek,{name:'AES-GCM',iv:wiv});META={salt:b64(salt),wiv:b64(wiv),wk:b64(wk)};KEY=dek;await seal()}
+async function seal(){const iv=crypto.getRandomValues(new Uint8Array(12)),data=new TextEncoder().encode(JSON.stringify({t:T.map(t=>({d:t.d.toISOString().slice(0,10),s:t.desc,a:t.amt})),r:RULEMAP})),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,data);localStorage.setItem(VK,JSON.stringify({v:2,kdf:'PBKDF2-SHA256',it:600000,...META,iv:b64(iv),ct:b64(ct)}))}
+async function unseal(p){const o=JSON.parse(localStorage.getItem(VK));if(o.v!==2)throw new Error('format');const kek=await derive(p,ub(o.salt)),dek=await crypto.subtle.unwrapKey('raw',ub(o.wk),kek,{name:'AES-GCM',iv:ub(o.wiv)},{name:'AES-GCM'},false,['encrypt','decrypt']),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},dek,ub(o.ct));KEY=dek;META={salt:o.salt,wiv:o.wiv,wk:o.wk};const j=JSON.parse(new TextDecoder().decode(pt));RULEMAP=j.r||{};return j.t.map(x=>{const t={d:new Date(x.d+'T00:00:00Z'),desc:x.s,amt:x.a};t.m=merchant(t.desc);t.cat=categorise(t);return t})}
+function lockNow(){if(!KEY)return;KEY=null;META=null;T=[];M={};clearTimeout(IDLE);document.querySelectorAll('.view').forEach(e=>e.innerHTML='');$('#app').classList.add('hide');$('#lock').classList.remove('hide')}
+function bump(){clearTimeout(IDLE);if(KEY)IDLE=setTimeout(lockNow,5*60*1000)}
+['click','keydown','pointermove','touchstart'].forEach(e=>addEventListener(e,bump,{passive:true}));
+async function copyBackup(){const s=localStorage.getItem(VK),b=$('#bk');try{await navigator.clipboard.writeText(s);b.textContent='Copied \u2713'}catch(e){$('#vbar').insertAdjacentHTML('beforeend','<textarea readonly rows="3" style="width:100%;margin-top:8px;font:11px monospace">'+esc(s)+'</textarea>')}}
+$('#rbb').onclick=()=>{try{const o=JSON.parse($('#rb').value.trim());if(o.v!==2||!o.ct||!o.wk||!o.salt)throw 0;localStorage.setItem(VK,JSON.stringify(o));$('#rb').value='';$('#lerr').textContent='Backup restored. Enter your passphrase to unlock.'}catch(e){$('#lerr').textContent='That does not look like a Ledgerly backup.'}};
+$('#rst').onclick=()=>{$('#intro').classList.add('hide');$('#lock').classList.remove('hide')};
+$('#ul').onclick=async()=>{const e=$('#lerr'),w=HOLD-Date.now();if(w>0)return e.textContent='Too many attempts. Try again in '+Math.ceil(w/1000)+'s.';e.textContent='';
+ try{$('#ul').textContent='Unlocking\u2026';T=await unseal($('#lp').value);T.skipped=0;SEC=await secChecks(null,'');COLS='';RECON='';$('#lp').value='';FAILS=0;render()}
+ catch(x){FAILS++;if(FAILS>=3)HOLD=Date.now()+Math.min(300,5*2**(FAILS-3))*1000;e.textContent='Wrong passphrase, unsupported old backup, or damaged data.'}$('#ul').textContent='Unlock'};
+if(hasVault()){$('#intro').classList.add('hide');$('#lock').classList.remove('hide')}
+/* ================= v6 UI: one screen at a time, no scrolling; the app shifts to the view you need ================= */
+const VIEWS={home:'Overview',spend:'Spending',trends:'Trends',review:'Name payees',txns:'Transactions',data:'Data & privacy'};
+const IC={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',spend:'M21 12A9 9 0 1 1 12 3v9z',trends:'M3 3v18h18M7 15l4-4 3 3 5-6',review:'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',txns:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',data:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'};
+const TC=['--t1','--t2','--t3','--t4','--t5','--t6','--t7','--t8'],CH=Object.keys(ICON).filter(c=>c!=='Other'&&c!=='Refund');
+let V='home',RV=[],RI=0,TP=0,TQ='',SEL=null,LOG=[],SHEETM=null,TT;const SP={home:'a',spend:'a',trends:'a',data:'a'};
+const cs=k=>{const v=+$('#stage')[k];return v>0?v:(k==='clientWidth'?900:600)};
+const svgi=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const seg=(v,L)=>`<div class="seg">${L.map((l,i)=>`<button data-sv="${v}" data-sg="${'abc'[i]}" class="${SP[v]==='abc'[i]?'on':''}">${l}</button>`).join('')}</div>`;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(TT);TT=setTimeout(()=>t.classList.remove('on'),3600)};
+const fail=e=>toast(e.message||'Something went wrong.'),busy=on=>$('#busy').classList.toggle('on',!!on);
+function openSheet(h){$('#sheetBody').innerHTML=h;$('#sheet').classList.add('on')}
+function closeSheet(){$('#sheet').classList.remove('on');SHEETM=null}
+/* ---- charts (inline SVG, scale to their card) ---- */
+function barChart(d,fw=.4,fh=.4){const W=Math.max(d.length*48,Math.round(cs('clientWidth')*fw)),H=Math.max(180,Math.round(cs('clientHeight')*fh)),p=26,mx=Math.max(1,...d.flatMap(x=>[x.a,x.b])),bw=Math.min(18,(W-p*2)/d.length/2.8),y=v=>v/mx*(H-p-28);
+ let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Income versus spending by month"><defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c2)"/><stop offset="1" style="stop-color:var(--c2);stop-opacity:.2"/></linearGradient><linearGradient id="gB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c1);stop-opacity:.2"/></linearGradient></defs>`;
+ d.forEach((x,i)=>{const cx=p+(i+.5)*((W-p*2)/d.length);s+=`<rect x="${cx-bw-2}" y="${H-p-y(x.a)}" width="${bw}" height="${y(x.a)}" rx="${bw/2}" fill="url(#gA)"><title>${esc(x.label)} income ${fmt(x.a)}</title></rect><rect x="${cx+2}" y="${H-p-y(x.b)}" width="${bw}" height="${y(x.b)}" rx="${bw/2}" fill="url(#gB)"><title>${esc(x.label)} spending ${fmt(x.b)}</title></rect><text x="${cx}" y="${H-8}" font-size="11" text-anchor="middle" fill="var(--mu)">${esc(x.label)}</text>`});
+ return s+`</svg><div class="lg"><span><i style="background:var(--c2)"></i>Income</span><span><i style="background:var(--c1)"></i>Spending</span></div>`}
+function donut(data){const tot=data.reduce((s,x)=>s+x[1],0)||1,top=data.slice(0,7),rest=data.slice(7).reduce((s,x)=>s+x[1],0);if(rest)top.push(['Others',rest]);const R=52,C=2*Math.PI*R;let off=0;
+ const segs=top.map((x,i)=>{const f=x[1]/tot,len=Math.max(0,f*C-4),el=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${COL[i%8]}" stroke-width="15" stroke-linecap="round" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${esc(x[0])} ${fmt(x[1])}</title></circle>`;off+=f*C;return el}).join('');
+ return `<div class="dn"><svg viewBox="0 0 140 140" role="img" aria-label="Spending by category">${segs}<text x="70" y="68" text-anchor="middle" font-size="15" font-weight="700" fill="var(--tx)">${fmt(tot)}</text><text x="70" y="83" text-anchor="middle" font-size="8" fill="var(--mu)">spent</text></svg><ul class="lgd">${top.map((x,i)=>`<li><i style="background:${COL[i%8]}"></i>${esc(x[0])}<b>${Math.round(x[1]/tot*100)}%</b></li>`).join('')}</ul></div>`}
+function lineChart(pts,fw=.56,fh=.62){const W=Math.round(cs('clientWidth')*fw),H=Math.round(cs('clientHeight')*fh),p=28,xs=pts.map(x=>+x[0]),ys=pts.map(x=>x[1]),x0=Math.min(...xs),x1=Math.max(...xs)||1,y0=Math.min(0,...ys),y1=Math.max(1,...ys),X=v=>p+(v-x0)/((x1-x0)||1)*(W-p*2),Y=v=>H-p-(v-y0)/((y1-y0)||1)*(H-p*2);
+ const d=pts.map((q,i)=>(i?'L':'M')+X(+q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join(''),area=d+`L${X(xs[xs.length-1])} ${H-p}L${X(xs[0])} ${H-p}Z`;
+ return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Net balance over time"><defs><linearGradient id="gL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c1);stop-opacity:.45"/><stop offset="1" style="stop-color:var(--c1);stop-opacity:0"/></linearGradient></defs><line x1="${p}" x2="${W-p}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--bd)" stroke-dasharray="4 4"/><path d="${area}" fill="url(#gL)"/><path d="${d}" fill="none" stroke="var(--ac2)" stroke-width="2.5" stroke-linejoin="round"/><text x="${p}" y="${H-6}" font-size="11" fill="var(--mu)">${pts[0][0].toISOString().slice(0,10)}</text><text x="${W-p}" y="${H-6}" font-size="11" text-anchor="end" fill="var(--mu)">${pts[pts.length-1][0].toISOString().slice(0,10)}</text><text x="${p}" y="14" font-size="11" fill="var(--mu)">peak ${fmt(y1)}</text></svg>`}
+/* ---- derived views of engine output (no new maths) ---- */
+function reviewList(){const by={},inn={};T.forEach(t=>{if(t.cat==='Self transfer')return;if(t.amt<0&&(t.cat==='Other'||t.cat==='Transfers')){const x=by[t.m]||(by[t.m]={m:t.m,s:0,n:0,ex:[]});x.s-=t.amt;x.n++;if(x.ex.length<3&&!x.ex.includes(t.desc))x.ex.push(t.desc)}else if(t.amt>0)inn[t.m]=(inn[t.m]||0)+t.amt});return Object.values(by).map(x=>({...x,back:inn[x.m]||0})).sort((a,b)=>b.s-a.s).slice(0,12)}
+function insights(){const o=[],top=M.byCat[0],n=M.byMonth.length;if(top)o.push(`${ICON[top[0]]||''} ${top[0]} is your biggest area: ${fmt(top[1])}, ${Math.round(top[1]/(M.spend||1)*100)}% of spending.`);
+ o.push(M.income>0?`You kept ${Math.round(M.rate*100)}% of what came in${M.rate<.1?'. Trimming your top category is the quickest lever.':'. Nicely done.'}`:'No income was found in this period.');
+ if(n>1){const a=M.byMonth[n-1].b,b=M.byMonth[n-2].b;if(b>0)o.push(`${mlabel(M.months[n-1])} spending was ${a>=b?'up':'down'} ${Math.abs(Math.round((a-b)/b*100))}% on ${mlabel(M.months[n-2])}.`)}
+ if(M.recur.length)o.push(`${M.recur.length} recurring payment${M.recur.length>1?'s':''} found, about ${fmt(M.recur.reduce((s,r)=>s+r[1],0))} a month.`);return o.slice(0,3)}
+async function setCat(m,c){RULEMAP[m]=c;T.forEach(t=>t.cat=categorise(t));if(KEY){try{await seal()}catch(e){}}crunch()}
+const chooser=()=>`<div class="ch">${CH.map(c=>`<button data-cat="${esc(c)}">${ICON[c]} ${esc(c)}</button>`).join('')}</div>`;
+/* ---- navigation ---- */
+function buildNav(){$('#nav').innerHTML=`<div class="lg2">L</div>`+Object.keys(IC).map(k=>`<button data-v="${k}" title="${VIEWS[k]}" aria-label="${VIEWS[k]}">${svgi(IC[k])}</button>`).join('')+`<div class="sp"></div><button id="lockb" title="Lock" aria-label="Lock">${svgi('M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4')}</button>`}
+function go(v){V=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#ttl').textContent=VIEWS[v];({home:drawHome,spend:drawSpend,trends:drawTrends,review:drawReview,txns:drawTxns,data:drawData})[v]()}
+function refresh(){crunch();RV=reviewList();RI=0;const b=document.querySelector('#nav [data-v=review]');if(b)b.classList.toggle('dot',RV.length>0)}
+function afterImport(){refresh();$('#intro').classList.add('hide');$('#lock').classList.add('hide');$('#app').classList.remove('hide');bump();const unk=RV.reduce((s,x)=>s+x.s,0)/(M.spend||1);go(RV.length>=3&&unk>.2?'review':'home')}
+const render=afterImport;
+/* ---- views ---- */
+function drawHome(){const k=[['Income','↓',fmt(M.income),'ok'],['Spending','↑',fmt(M.spend),'bad'],['Net saved','＝',fmt(M.net),M.net>=0?'ok':'bad'],['Savings rate','%',Math.round(M.rate*100)+'%','']];const left=RV.length-RI;
+ $('#v-home').innerHTML=`<div class="pg g-home" data-p="${SP.home}">${seg('home',['Summary','Spending','Trend'])}<div class="kp" data-g="a">${k.map(x=>`<div class="kpi"><small><i>${x[1]}</i>${x[0]}</small><b class="${x[3]}">${x[2]}</b></div>`).join('')}</div><div class="card b" data-g="b"><h2>Where it goes</h2><div class="fill">${donut(M.byCat)}</div></div><div class="card c" data-g="c"><h2>Income vs spending</h2><div class="fill">${barChart(M.byMonth,.42,.6)}</div></div><div class="card ai" data-g="a"><h2>✦ Smart insights <span style="opacity:.6">· computed on your device</span></h2><ul>${insights().map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${left>0?`<button class="cta-review p">Name ${left} unknown payee${left>1?'s':''}</button>`:''}</div></div>`}
+function catDetail(c){if(!c)return'<h2>No spending found</h2>';const by={};T.forEach(t=>{if(t.amt<0&&t.cat===c){const x=by[t.m]||(by[t.m]={s:0,n:0});x.s-=t.amt;x.n++}});const L=Object.entries(by).sort((a,b)=>b[1].s-a[1].s).slice(0,7),mx=L[0]?L[0][1].s:1;
+ return `<h2>${ICON[c]||''} ${esc(c)}: biggest payees</h2>`+L.map(([k,x])=>`<div class="pr"><span>${esc(k)} <small class="mu">×${x.n}</small></span><b>${fmt(x.s)}</b><i style="width:${x.s/mx*100}%"></i></div>`).join('')}
+function drawSpend(){const cats=M.byCat.slice(0,8),tot=M.spend||1;if(!SEL||!cats.some(c=>c[0]===SEL))SEL=cats[0]&&cats[0][0];
+ $('#v-spend').innerHTML=`<div class="pg g-spend" data-p="${SP.spend}">${seg('spend',['Categories','Details'])}<div class="tiles" data-g="a">${cats.map(([c,v],i)=>`<button class="tile${c===SEL?' sel':''}" data-c="${esc(c)}" style="background:var(${TC[i]})"><span class="ic">${ICON[c]||'📦'}</span><div><b>${fmt(v)}</b><small>${esc(c)} · ${(v/tot*100).toFixed(0)}%</small></div></button>`).join('')}</div><div class="card" data-g="b">${catDetail(SEL)}</div></div>`}
+function drawTrends(){const st=Math.ceil(M.cum.length/150),pts=M.cum.filter((_,i)=>i%st==0||i==M.cum.length-1);
+ $('#v-trends').innerHTML=`<div class="pg g-trend" data-p="${SP.trends}">${seg('trends',['Balance','Months','Numbers'])}<div class="card a" data-g="a"><h2>Net balance over time</h2><div class="fill">${lineChart(pts)}</div></div><div class="card" data-g="b"><h2>Income vs spending</h2><div class="fill">${barChart(M.byMonth,.36,.3)}</div></div><div class="card" data-g="c"><h2>Numbers that matter</h2><div class="nums"><div><small>Average per day</small><b>${fmt(M.perDay)}</b></div><div><small>Next month (forecast)</small><b>${fmt(M.forecast)}</b></div></div><h2 style="margin-top:16px">Recurring payments</h2>${M.recur.slice(0,4).map(r=>`<div class="pr"><span>${esc(r[0])}</span><b>${fmt(r[1])}/mo</b></div>`).join('')||'<p class="mu">None detected yet.</p>'}</div></div>`}
+function drawReview(){const el=$('#v-review');if(RI>=RV.length){el.innerHTML=`<div class="card mid"><div class="big">✨</div><h3>All named</h3><p class="mu">Every large payee has a category.</p><button class="p cta-home">See your overview</button></div>`;return}
+ const x=RV[RI];el.innerHTML=`<div class="card rv"><div class="prog"><i style="width:${RI/RV.length*100}%"></i></div><div class="mu sm">${RI+1} of ${RV.length} · your biggest unnamed payees</div><h3>${esc(x.m)}</h3><div class="stat"><b>${fmt(x.s)}</b> <span class="mu">over ${x.n} payment${x.n>1?'s':''}</span></div>${x.back>0?`<div class="hint">↔ ${fmt(x.back)} also came back from this payee. Could it be your own account? Pick “Self transfer”.</div>`:''}<div class="mu sm">What your bank wrote (banks often shorten names):</div><div class="ex">${x.ex.map(d=>`<code>${esc(d)}</code>`).join('')}</div>${chooser()}<div class="row2"><button id="rvb">Back</button><button id="rvs">Skip</button></div></div>`}
+function drawTxns(){const ps=Math.max(4,Math.floor(($('#stage').clientHeight-170)/52)),q=TQ.toLowerCase(),L=T.map((t,i)=>[t,i]).filter(([t])=>!q||t.desc.toLowerCase().includes(q)||t.cat.toLowerCase().includes(q)).reverse(),pages=Math.max(1,Math.ceil(L.length/ps));TP=Math.min(TP,pages-1);
+ $('#v-txns').innerHTML=`<div class="card tx"><div class="ask"><input id="tq" placeholder="Search payee, note or category" value="${esc(TQ)}" autocomplete="off"><span class="mu" style="white-space:nowrap;align-self:center">${L.length} found</span></div><div class="rows">${L.slice(TP*ps,TP*ps+ps).map(([t,i])=>`<button class="trow" data-i="${i}"><span class="mu sm">${t.d.toISOString().slice(5,10)}</span><span class="nm">${esc(t.desc)}</span><span class="pill2">${ICON[t.cat]||''} ${esc(t.cat)}</span><b class="${t.amt<0?'bad':'ok'}">${t.amt<0?'−':'+'}${fmt(Math.abs(t.amt))}</b></button>`).join('')}</div><div class="pager"><button id="pp">‹</button><span class="mu">${TP+1} / ${pages}</span><button id="pn">›</button></div></div>`}
+function drawData(){$('#v-data').innerHTML=`<div class="pg g-data" data-p="${SP.data}">${seg('data',['Import','Checks','Vault'])}<div class="card" data-g="a"><h2>Add more statements</h2><div class="drop sm" id="drop2"><b>Drop or choose files</b><small>CSV · Excel · PDF, several at once</small></div><div style="margin-top:12px">${LOG.map(e=>`<div class="lr"><span class="${e.ok?'ok':'bad'}">${e.ok?'✓':'✕'}</span><span class="nm">${esc(e.name)}</span><small class="mu">${e.ok?e.added+' new of '+e.rows:esc(e.err)}</small></div>`).join('')||'<p class="mu sm">Files you import this session are listed here.</p>'}</div></div>
+ <div class="card" data-g="b"><h2>Safety and reading checks</h2><ul class="sec">${SEC.map(s=>`<li title="${esc(s.note)}"><span class="${s.ok===true?'ok':s.ok==='w'?'wn':'bad'}">${s.ok===true?'✓':s.ok==='w'?'!':'✕'}</span><span><b>${esc(s.n)}</b>${s.ok===true?'':`<br><span class="mu">${esc(s.note)}</span>`}</span></li>`).join('')||'<li class="mu">Import a statement to see checks.</li>'}</ul><p class="mu sm" style="margin-top:10px">${esc(RECON||'')}</p></div>
+ <div class="card" data-g="c"><h2>Vault and privacy</h2><div id="vbar"></div><button class="prove p" style="margin-top:14px">Prove nothing leaves this device</button></div></div>`;renderVault()}
+/* ---- ask sheet, transaction sheet, proof sheet ---- */
+function chips(){const top=M.byCat[0]?M.byCat[0][0]:'food';return `<div class="chips">${['Give me a summary','Monthly trend','Top expenses',`How much did I spend on ${top.toLowerCase()}?`,'Any subscriptions?','Unusual payments','Forecast next month'].map(x=>`<button data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
+function ask(t){t=(t||'').trim();if(!t||!T.length)return;openSheet(`<div class="sq">${esc(t)}</div><div class="ans">${answer(t)}</div>${chips()}`);$('#q').value=''}
+function openTxn(i){const t=T[i];SHEETM=t.m;openSheet(`<h3>${esc(t.m)}</h3><div class="stat"><b class="${t.amt<0?'bad':'ok'}">${fmt(Math.abs(t.amt))}</b> <span class="mu">· ${t.d.toISOString().slice(0,10)} · now in ${esc(t.cat)}</span></div><code class="full">${esc(t.desc)}</code><p class="mu sm">Pick a category. It applies to every payment to this payee.</p>${chooser()}`)}
+async function pick(c){if(SHEETM){const m=SHEETM;closeSheet();await setCat(m,c);toast('Saved: '+c);return go(V)}const x=RV[RI];if(!x)return;await setCat(x.m,c);RI++;document.querySelector('#nav [data-v=review]').classList.toggle('dot',RV.length>RI);drawReview()}
+const hosts=()=>{try{return[...new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name).host))]}catch(e){return[]}};
+function openProof(){const h=hosts();openSheet(`<h3>Don’t trust us. Test it.</h3><ol class="steps"><li>Let this page finish loading.</li><li>Turn on airplane mode, or switch off Wi-Fi.</li><li>Drop a statement (or try the sample data). It still works, because nothing needs the internet.</li></ol><div class="proofs"><div><small>Sites this page contacted</small><b>${h.length?esc(h.join(', ')):'none'}</b><small>Only the PDF and Excel reader libraries load from a code host. Your files never go there.</small></div></div><button id="nettest" class="p">Run a live network test</button><div id="netres" class="mu sm"></div><p class="mu sm">The page’s security policy tells your browser to refuse every outgoing data request, so even a bug could not send your statement out. The whole app is one readable file: press Ctrl or Cmd + U to read it.</p>`)}
+async function netTest(){const r=$('#netres');r.textContent='Testing…';try{await fetch('https://example.com/',{mode:'no-cors',cache:'no-store'});r.textContent='Not blocked on this copy. It still contains no code that sends data.'}catch(e){r.textContent='✓ Blocked: your browser refused an outgoing request.'}}
+function netPill(){const o=typeof navigator=='undefined'||navigator.onLine!==false;$('#net').textContent=o?'● Online · nothing is sent':'○ Offline · fully private';$('#net').className='pill prove'+(o?'':' off')}
+/* ---- importing (several files at once) ---- */
+async function readOne(f){const buf=await f.arrayBuffer(),h=new Uint8Array(buf.slice(0,4)),sig=String.fromCharCode(...h),ext=(f.name.split('.').pop()||'').toLowerCase();let text,ok=true;
+ if(ext=='pdf'){ok=sig=='%PDF';if(ok)text=await pdfToCsv(buf)}else if(ext=='xlsx'||ext=='xls'){ok=sig.startsWith('PK')||h[0]==0xD0;if(ok)text=xlsText(buf)}else text=new TextDecoder().decode(buf);
+ if(!ok)throw new Error('File content does not match its extension.');return{text,file:f,sig:{ok:true,n:'File signature',note:'Content matches the declared file type.'}}}
+async function importOne(name,r){const sc=await secChecks(r.file,r.text);if(r.sig)sc.splice(2,0,r.sig);if(sc.some(s=>s.n=='Content is plain text'&&s.ok===false))throw new Error('Rejected by the security check.');
+ const n=parse(r.text),b4=T.length;T=merge(T,n);const added=T.length-b4;n.recon+=` Imported ${added} new, ${n.length-added} duplicate(s) skipped.`;T.skipped=n.skipped;COLS=n.cols;RECON=n.recon;
+ sc.push({ok:/did not|No balance/.test(n.recon)?'w':true,n:'Parsing confidence',note:n.recon});SEC=sc;return{name,ok:true,rows:n.length,added}}
+async function batch(items){busy(true);LOG=[];for(const it of items){try{LOG.push(await importOne(it.name,await it.get()))}catch(e){LOG.push({name:it.name,ok:false,err:e.message||'Failed'})}}busy(false);
+ const good=LOG.filter(x=>x.ok);if(!good.length){$('#err').textContent=LOG[0]?LOG[0].err:'';return toast(LOG[0]?LOG[0].err:'Nothing to import')}
+ if(KEY){try{await seal()}catch(e){}}afterImport();toast(`Imported ${good.length} file${good.length>1?'s':''}: ${good.reduce((s,x)=>s+x.added,0)} new transactions`+(LOG.length>good.length?`, ${LOG.length-good.length} failed`:''))}
+const importFiles=fl=>batch([...fl].map(f=>({name:f.name,get:async()=>{if(f.size>15e6)throw new Error('Larger than 15 MB');return readOne(f)}})));
+const importText=(t,n)=>batch([{name:n,get:async()=>({text:t,file:null})}]);
+/* ---- events ---- */
+document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest&&t.closest(s);let b;
+ if(b=c('[data-v]'))return go(b.dataset.v);
+ if(b=c('[data-sv]')){SP[b.dataset.sv]=b.dataset.sg;const g=document.querySelector('#v-'+b.dataset.sv+' .pg');g.dataset.p=b.dataset.sg;g.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));return}
+ if(b=c('.tile')){SEL=b.dataset.c;SP.spend='b';return drawSpend()}
+ if(b=c('[data-ask]'))return ask(b.dataset.ask);
+ if(c('#sheet .x')||t.id==='sheet')return closeSheet();
+ if(c('#drop')||c('#drop2'))return $('#file').click();
+ if(c('#demo'))return importText(sample(),'Sample data');
+ if(c('#paste'))return openSheet(`<h3>Paste statement text</h3><textarea id="pt" rows="8" placeholder="Paste CSV rows including the header line"></textarea><button class="p" id="go">Analyse</button>`);
+ if(c('#go')){const v=$('#pt').value;closeSheet();return importText(v,'Pasted text')}
+ if(c('.prove'))return openProof();if(c('#nettest'))return netTest();
+ if(c('#lockb'))return KEY?lockNow():toast('Save to the vault first (Data and privacy), then you can lock.');
+ if(b=c('.trow'))return openTxn(+b.dataset.i);
+ if(c('#pp')){TP=Math.max(0,TP-1);return drawTxns()}if(c('#pn')){TP++;return drawTxns()}
+ if(b=c('[data-cat]'))return pick(b.dataset.cat);
+ if(c('#rvs')){RI++;return drawReview()}if(c('#rvb')){RI=Math.max(0,RI-1);return drawReview()}
+ if(c('.cta-home'))return go('home');if(c('.cta-review'))return go('review')});
+document.addEventListener('input',e=>{if(e.target.id==='tq'){TQ=e.target.value;TP=0;drawTxns();const i=$('#tq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}});
+$('#file').onchange=e=>{importFiles(e.target.files);e.target.value=''};
+['dragover','drop'].forEach(v=>addEventListener(v,e=>{e.preventDefault();if(v==='drop'&&e.dataTransfer&&e.dataTransfer.files.length)importFiles(e.dataTransfer.files)}));
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});addEventListener('online',netPill);addEventListener('offline',netPill);
+$('#send').onclick=()=>ask($('#q').value);$('#q').onkeydown=e=>{if(e.key==='Enter')ask($('#q').value)};
+buildNav();netPill();
+</script>
+</body>
+</html>

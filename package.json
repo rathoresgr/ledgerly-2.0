@@ -1,0 +1,1 @@
+{"name":"ledgerly","version":"0.3.0","private":true,"description":"Private, in-browser expense analyser","scripts":{"test":"node tests/run.js"}}
